@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Match</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0d0d;--surface:#1a1a1a;--surface2:#242424;
+  --pink:#ff4d6d;--green:#00c896;--border:#2a2a2a;
+  --text:#fff;--text2:#999;--radius:24px;
+}
+html,body{margin:0;padding:0;height:100%;overflow:hidden}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);
+  max-width:430px;margin:0 auto;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+header{padding:16px 20px 12px;display:flex;align-items:center;justify-content:flex-end;
+  flex-shrink:0;background:var(--bg)}
+.notif-btn{position:relative;width:40px;height:40px;border-radius:50%;
+  background:var(--surface);border:1px solid var(--border);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-size:18px}
+.notif-dot{position:absolute;top:4px;right:4px;width:10px;height:10px;
+  border-radius:50%;background:var(--pink);border:2px solid var(--bg);
+  opacity:0;transition:opacity .3s}
+.notif-dot.show{opacity:1}
+
+.matches-bar{padding:0 20px 8px;display:flex;gap:12px;overflow-x:auto;
+  scrollbar-width:none;flex-shrink:0}
+.matches-bar::-webkit-scrollbar{display:none}
+.match-avatar{flex-shrink:0;position:relative;cursor:pointer}
+.match-avatar img{width:56px;height:56px;border-radius:50%;object-fit:cover;
+  border:3px solid var(--green)}
+.match-avatar .msg-dot{position:absolute;bottom:2px;right:2px;
+  width:14px;height:14px;border-radius:50%;background:var(--pink);
+  border:2px solid var(--bg);opacity:0;transform:scale(0);
+  transition:all .3s cubic-bezier(.34,1.56,.64,1)}
+.match-avatar .msg-dot.show{opacity:1;transform:scale(1)}
+.match-label{font-size:10px;color:var(--text2);text-align:center;margin-top:3px;font-weight:600}
+
+.card-stack{flex:1;position:relative;padding:0 16px;overflow:hidden}
+.card{position:absolute;width:calc(100% - 32px);height:100%;border-radius:var(--radius);
+  overflow:hidden;cursor:grab;user-select:none;
+  box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:bottom center}
+.card:active{cursor:grabbing}
+.card.animating{transition:transform .4s cubic-bezier(.4,0,.2,1),opacity .4s;pointer-events:none}
+.card.swipe-left{transform:translateX(-150%) rotate(-20deg)!important;opacity:0}
+.card.swipe-right{transform:translateX(150%) rotate(20deg)!important;opacity:0}
+.card img{width:100%;height:100%;object-fit:cover;object-position:center top;pointer-events:none}
+.card-overlay{position:absolute;inset:0;
+  background:linear-gradient(to top,rgba(0,0,0,.85) 0%,rgba(0,0,0,.2) 40%,transparent 70%)}
+.badge{position:absolute;top:40px;padding:8px 20px;border-radius:12px;
+  font-size:28px;font-weight:900;letter-spacing:.05em;opacity:0;
+  border:4px solid;pointer-events:none}
+.badge-like{left:20px;color:var(--green);border-color:var(--green);transform:rotate(-15deg)}
+.badge-nope{right:20px;color:var(--pink);border-color:var(--pink);transform:rotate(15deg)}
+.card-info{position:absolute;bottom:0;left:0;right:0;padding:24px 20px 20px}
+.card-name{font-size:30px;font-weight:800;color:#fff;letter-spacing:-.5px}
+.card-age{font-size:26px;font-weight:400;color:rgba(255,255,255,.8);margin-left:8px}
+.card-bio{font-size:14px;color:rgba(255,255,255,.7);margin-top:6px;line-height:1.4}
+
+.match-flash{position:fixed;inset:0;background:rgba(0,200,150,.15);
+  z-index:500;pointer-events:none;opacity:0;transition:opacity .3s}
+.match-flash.show{opacity:1}
+
+.action-btns{display:flex;align-items:center;justify-content:center;gap:20px;
+  padding:16px 20px 24px;flex-shrink:0}
+.act-btn{width:60px;height:60px;border-radius:50%;border:none;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-size:26px;
+  transition:all .2s;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.btn-nope{background:#1a1a1a;border:2px solid var(--pink);color:var(--pink)}
+.btn-nope:hover{background:var(--pink);color:#fff}
+.btn-like{background:#1a1a1a;border:2px solid var(--green);color:var(--green)}
+.btn-like:hover{background:var(--green);color:#fff}
+.btn-super{background:#1a1a1a;border:2px solid #4d9fff;color:#4d9fff;
+  width:48px;height:48px;font-size:20px}
+
+.empty-state{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;color:var(--text2)}
+.empty-state .e-icon{font-size:60px}
+.empty-state p{font-size:16px;font-weight:600}
+
+.chat-screen{position:fixed;inset:0;background:var(--bg);z-index:300;
+  transform:translateX(100%);transition:transform .4s cubic-bezier(.4,0,.2,1);
+  max-width:430px;left:50%;margin-left:-215px;display:flex;flex-direction:column}
+.chat-screen.open{transform:translateX(0)}
+.chat-header{padding:14px 16px;display:flex;align-items:center;gap:12px;
+  background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+.chat-back{width:36px;height:36px;border-radius:50%;background:var(--surface2);
+  border:none;cursor:pointer;font-size:18px;color:var(--text);
+  display:flex;align-items:center;justify-content:center}
+.chat-avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid var(--green)}
+.chat-info{flex:1}
+.chat-name{font-size:16px;font-weight:700;color:var(--text)}
+.chat-status{font-size:12px;color:var(--green)}
+.chat-messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:75%;padding:12px 16px;border-radius:20px;font-size:14px;line-height:1.4;word-break:break-word}
+.msg.them{background:var(--surface2);color:var(--text);align-self:flex-start;border-bottom-left-radius:6px}
+.msg.me{background:var(--pink);color:#fff;align-self:flex-end;border-bottom-right-radius:6px}
+.chat-input-wrap{padding:12px 16px 28px;background:var(--surface);
+  border-top:1px solid var(--border);display:flex;gap:10px;flex-shrink:0}
+.chat-input{flex:1;background:var(--surface2);border:1px solid var(--border);
+  border-radius:24px;padding:12px 16px;color:var(--text);font-family:'Inter',sans-serif;
+  font-size:14px;outline:none;resize:none}
+.chat-input::placeholder{color:var(--text2)}
+.send-btn{width:44px;height:44px;border-radius:50%;background:var(--pink);border:none;
+  cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.send-btn:hover{background:#e03558}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="notif-btn" onclick="openMatches()">
+    💬
+    <div class="notif-dot" id="notifDot"></div>
+  </div>
+</header>
+
+<div class="matches-bar" id="matchesBar" style="display:none"></div>
+
+<div class="card-stack" id="cardStack">
+  <div class="empty-state">
+    <div class="e-icon">💔</div>
+    <p>No more profiles</p>
+  </div>
+</div>
+
+<div class="match-flash" id="matchFlash"></div>
+
+<div class="action-btns">
+  <button class="act-btn btn-nope" onclick="swipeLeft()">✕</button>
+  <button class="act-btn btn-super">⭐</button>
+  <button class="act-btn btn-like" onclick="swipeRight()">♥</button>
+</div>
+
+<div class="chat-screen" id="chatScreen">
+  <div class="chat-header">
+    <button class="chat-back" onclick="closeChat()">←</button>
+    <img class="chat-avatar" id="chatAvatar" src="" alt="">
+    <div class="chat-info">
+      <div class="chat-name" id="chatName"></div>
+      <div class="chat-status">Online</div>
+    </div>
+  </div>
+  <div class="chat-messages" id="chatMessages"></div>
+  <div class="chat-input-wrap">
+    <textarea class="chat-input" id="chatInput" placeholder="Type a message..." rows="1"
+      onkeydown="handleKey(event)"></textarea>
+    <button class="send-btn" onclick="sendMessage()">➤</button>
+  </div>
+</div>
+
+<script>
+const GIRLS=[
+  {id:1,name:'Sofia',age:24,bio:'Coffee lover ☕ | Traveler 🌍 | Dog mom 🐶',
+   img:'https://i.ibb.co/KpfVvqBP/0ce8d213e6c8ed173ac71848fea92ee9.jpg',msg:'Hi 👋'},
+  {id:2,name:'Emma',age:22,bio:'Artist 🎨 | Music addict 🎵 | Foodie 🍕',
+   img:'https://i.ibb.co/Q7vncNCm/95d1bef365382579cd6d5c827fce72ce.jpg',msg:'Hello 🌸'},
+  {id:3,name:'Mia',age:26,bio:'Yoga & meditation 🧘 | Nature walks 🌿 | Bookworm 📚',
+   img:'https://i.ibb.co/hJ7d6w2S/3643e7b957548784604e878059843622.jpg',msg:'Hey 😊'},
+  {id:4,name:'Lily',age:23,bio:'Dancer 💃 | Cat person 🐱 | NYC based 🗽',
+   img:'https://i.ibb.co/qMcNJjnL/ab95997a82d6cb09f60aeb4d9670f39b.jpg',msg:'Hi there 💕'},
+  {id:5,name:'Zoe',age:25,bio:'Photographer 📸 | Beach vibes 🏖️ | Latte art ☕',
+   img:'https://i.ibb.co/FLBpsT7z/af5d291328eaa754bfdc2824b3b4aa5c.jpg',msg:'Hello 👀'},
+  {id:6,name:'Ava',age:21,bio:'Student 🎓 | Gamer 🎮 | Cooking experiments 🍳',
+   img:'https://i.ibb.co/HL6W7MJP/eb8c9934d45d45167e3c70705c3fbf2f.jpg',msg:'Hey 🌷'},
+];
+
+let isDragging=false,startX=0,startY=0,currentX=0,activeCard=null;
+let chatGirl=null,chatHistory={};
+
+function buildCards(){
+  const stack=document.getElementById('cardStack');
+  for(let i=GIRLS.length-1;i>=0;i--){
+    const g=GIRLS[i];
+    const card=document.createElement('div');
+    card.className='card'; card.dataset.idx=i;
+    card.innerHTML=`
+      <img src="${g.img}" alt="${g.name}" draggable="false">
+      <div class="card-overlay"></div>
+      <div class="badge badge-like">LIKE</div>
+      <div class="badge badge-nope">NOPE</div>
+      <div class="card-info">
+        <div><span class="card-name">${g.name}</span><span class="card-age">${g.age}</span></div>
+        <div class="card-bio">${g.bio}</div>
+      </div>`;
+    card.addEventListener('mousedown',dragStart);
+    card.addEventListener('touchstart',dragStart,{passive:true});
+    stack.appendChild(card);
+  }
+}
+
+function getTopCard(){
+  const cards=document.querySelectorAll('.card:not(.gone)');
+  return cards[cards.length-1]||null;
+}
+
+function dragStart(e){
+  const card=e.currentTarget;
+  if(card.classList.contains('animating'))return;
+  isDragging=true; activeCard=card;
+  const p=e.touches?e.touches[0]:e;
+  startX=p.clientX; startY=p.clientY; currentX=0;
+  card.style.transition='none';
+  document.addEventListener('mousemove',dragMove);
+  document.addEventListener('mouseup',dragEnd);
+  document.addEventListener('touchmove',dragMove,{passive:false});
+  document.addEventListener('touchend',dragEnd);
+}
+
+function dragMove(e){
+  if(!isDragging||!activeCard)return;
+  if(e.cancelable)e.preventDefault();
+  const p=e.touches?e.touches[0]:e;
+  currentX=p.clientX-startX;
+  const cy=p.clientY-startY;
+  activeCard.style.transform=`translateX(${currentX}px) translateY(${cy*.3}px) rotate(${currentX*.08}deg)`;
+  const pct=Math.min(Math.abs(currentX)/80,1);
+  activeCard.querySelector('.badge-like').style.opacity=currentX>0?pct:0;
+  activeCard.querySelector('.badge-nope').style.opacity=currentX<0?pct:0;
+}
+
+function dragEnd(){
+  document.removeEventListener('mousemove',dragMove);
+  document.removeEventListener('mouseup',dragEnd);
+  document.removeEventListener('touchmove',dragMove);
+  document.removeEventListener('touchend',dragEnd);
+  if(!isDragging||!activeCard){isDragging=false;return;}
+  isDragging=false;
+  if(currentX>80) doSwipeRight(activeCard);
+  else if(currentX<-80) doSwipeLeft(activeCard);
+  else{
+    activeCard.style.transition='transform .35s cubic-bezier(.4,0,.2,1)';
+    activeCard.style.transform='';
+    activeCard.querySelector('.badge-like').style.opacity=0;
+    activeCard.querySelector('.badge-nope').style.opacity=0;
+  }
+  activeCard=null;
+}
+
+function doSwipeRight(card){
+  const girl=GIRLS[parseInt(card.dataset.idx)];
+  card.classList.add('animating','swipe-right');
+  card.querySelector('.badge-like').style.opacity=1;
+  setTimeout(()=>{card.classList.add('gone');card.style.display='none';},400);
+  setTimeout(()=>{showMatchFlash();addMatch(girl);},600);
+}
+
+function doSwipeLeft(card){
+  card.classList.add('animating','swipe-left');
+  card.querySelector('.badge-nope').style.opacity=1;
+  setTimeout(()=>{card.classList.add('gone');card.style.display='none';},400);
+}
+
+function swipeRight(){const c=getTopCard();if(c)doSwipeRight(c);}
+function swipeLeft() {const c=getTopCard();if(c)doSwipeLeft(c);}
+
+function showMatchFlash(){
+  const f=document.getElementById('matchFlash');
+  f.classList.add('show');
+  setTimeout(()=>f.classList.remove('show'),600);
+}
+
+function addMatch(girl){
+  if(!chatHistory[girl.id]) chatHistory[girl.id]=[{from:'them',text:girl.msg}];
+  const bar=document.getElementById('matchesBar');
+  bar.style.display='flex';
+  if(!bar.querySelector(`[data-gid="${girl.id}"]`)){
+    const wrap=document.createElement('div');
+    wrap.className='match-avatar'; wrap.dataset.gid=girl.id;
+    wrap.onclick=()=>openChat(girl);
+    wrap.innerHTML=`<img src="${girl.img}" alt="${girl.name}">
+      <div class="msg-dot show"></div>
+      <div class="match-label">${girl.name}</div>`;
+    bar.appendChild(wrap);
+  }
+  document.getElementById('notifDot').classList.add('show');
+}
+
+function openMatches(){
+  const bar=document.getElementById('matchesBar');
+  if(bar.style.display==='none') bar.style.display='flex';
+}
+
+function openChat(girl){
+  chatGirl=girl;
+  document.getElementById('chatAvatar').src=girl.img;
+  document.getElementById('chatName').textContent=girl.name;
+  renderMessages();
+  document.getElementById('chatScreen').classList.add('open');
+  const dot=document.querySelector(`[data-gid="${girl.id}"] .msg-dot`);
+  if(dot) dot.classList.remove('show');
+  if(!document.querySelector('.msg-dot.show'))
+    document.getElementById('notifDot').classList.remove('show');
+}
+
+function closeChat(){document.getElementById('chatScreen').classList.remove('open');}
+
+function renderMessages(){
+  const c=document.getElementById('chatMessages');
+  c.innerHTML=(chatHistory[chatGirl.id]||[]).map(m=>
+    `<div class="msg ${m.from==='me'?'me':'them'}">${m.text}</div>`).join('');
+  c.scrollTop=c.scrollHeight;
+}
+
+function sendMessage(){
+  const input=document.getElementById('chatInput');
+  const text=input.value.trim();
+  if(!text||!chatGirl)return;
+  chatHistory[chatGirl.id].push({from:'me',text});
+  input.value='';
+  renderMessages();
+  const replies=['😊','💕','🌸','😄','✨','👀','🥰'];
+  setTimeout(()=>{
+    chatHistory[chatGirl.id].push({from:'them',text:replies[Math.floor(Math.random()*replies.length)]});
+    renderMessages();
+  },800+Math.random()*800);
+}
+
+function handleKey(e){
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}
+}
+
+buildCards();
+</script>
+</body>
+</html>
